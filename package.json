@@ -1,0 +1,1 @@
+{"name":"zigs-christmas-orders","private":true,"type":"module","scripts":{"start":"node --env-file-if-exists=.env server/http.mjs","test":"node --test server/*.test.mjs"},"engines":{"node":">=24"}}
