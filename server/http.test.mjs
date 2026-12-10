@@ -4,16 +4,18 @@ import {createHmac} from 'node:crypto';
 import {once} from 'node:events';
 import {catalog} from './orders.mjs';
 
-test('checkout to verified webhook confirmation, retries, persistence and fail-closed gates',async()=>{
+test('checkout to verified webhook confirmation, retries and fail-closed gates',async()=>{
   const saved={...process.env}, realFetch=globalThis.fetch;
   Object.assign(process.env,{PORT:'0',DATABASE_PATH:':memory:',SITE_ORIGIN:'https://zigskitchen.com',STRIPE_MODE:'test',ORDERS_ENABLED:'true',STRIPE_SECRET_KEY:'sk_test_fixture',STRIPE_WEBHOOK_SECRET:'whsec_fixture',DELIVERY_ZIPS:'20774',PICKUP_DETAILS:'Fixture location and hours',REFUND_POLICY:'Fixture refund terms',POLICY_VERSION:'fixture-v1',TAX_MODE:'none-confirmed',BUSINESS_PHONE_VERIFIED:'true',RESEND_API_KEY:'fixture',CONFIRMATION_FROM:'test@example.com',MERCHANT_EMAIL:'merchant@example.com'});
   for(const k of Object.keys(catalog))process.env[`TEST_PRODUCT_${k.toUpperCase()}`]=`prod_test_${k}`;
-  let session, sentParams, serial=0;
+  process.env.TAX_MODE='automatic';
+  let session, sentParams, customerParams, serial=0;
   globalThis.fetch=async(url,options={})=>{
     if(!String(url).startsWith('https://api.stripe.com/'))return realFetch(url,options);
     const u=new URL(url);let response;
     if(u.pathname.startsWith('/v1/products/'))response={active:true,livemode:false};
     else if(u.pathname==='/v1/prices'){const product=u.searchParams.get('product'),k=Object.keys(catalog).find(k=>product===`prod_test_${k}`);response={data:[{id:`price_${k}`,active:true,type:'one_time',currency:'usd',unit_amount:catalog[k].amount,livemode:false,product,billing_scheme:'per_unit'}],has_more:false};}
+    else if(u.pathname==='/v1/customers'){customerParams=new URLSearchParams(options.body);response={id:'cus_fixture'};}
     else if(options.method==='POST'){
       sentParams=new URLSearchParams(options.body);const id=`cs_test_${String(++serial).padStart(30,'0')}`;
       const lines=[];for(let n=0;sentParams.has(`line_items[${n}][price]`);n++){const k=sentParams.get(`line_items[${n}][price]`).slice(6);lines.push({quantity:Number(sentParams.get(`line_items[${n}][quantity]`)),price:{product:`prod_test_${k}`,currency:'usd',unit_amount:catalog[k].amount}});}
@@ -29,6 +31,7 @@ test('checkout to verified webhook confirmation, retries, persistence and fail-c
   try{
     assert.equal((await (await call('/api/config')).json()).enabled,true);
     assert.equal((await checkout()).status,200);assert.equal(session.amount_total,57500);assert.equal(sentParams.get('line_items[3][quantity]'),'1');assert.equal(sentParams.get('line_items[3][price]'),'price_delivery');assert.equal(sentParams.get('payment_intent_data[shipping][address][postal_code]'),'20774');
+    assert.equal(sentParams.get('customer'),'cus_fixture');assert.equal(sentParams.has('customer_email'),false);assert.equal(customerParams.get('shipping[address][postal_code]'),'20774');assert.equal(sentParams.get('automatic_tax[enabled]'),'true');
     assert.deepEqual(await (await call(`/api/order?session_id=${session.id}`)).json(),{status:'pending'});
     assert.equal((await webhook('evt_bad',false)).status,400);
     assert.equal(db.prepare("SELECT COUNT(*) n FROM orders WHERE state='paid'").get().n,0);

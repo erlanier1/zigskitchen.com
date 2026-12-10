@@ -65,6 +65,14 @@ const server=createServer(async(req,res)=>{
       db.prepare('INSERT INTO orders(id,data,total,created) VALUES(?,?,?,?)').run(id,JSON.stringify(order),subtotal,Date.now());
       const p=new URLSearchParams({mode:'payment',customer_email:order.email,client_reference_id:id,'metadata[order_id]':id,'payment_method_types[0]':'card',success_url:`${origin}/christmas-orders/?session_id={CHECKOUT_SESSION_ID}`,cancel_url:`${origin}/christmas-orders/?canceled=1`,expires_at:String(Math.min(Math.floor(Date.now()/1000)+1800,Math.floor(CUTOFF/1000)-1)),'payment_intent_data[receipt_email]':order.email,'billing_address_collection':'required','automatic_tax[enabled]':String(config.taxMode==='automatic')});
       if(order.address){p.set('payment_intent_data[shipping][name]',order.name);p.set('payment_intent_data[shipping][phone]',order.phone);for(const [k,v]of Object.entries(order.address))if(v)p.set(`payment_intent_data[shipping][address][${k}]`,v);}
+      // Stripe Tax uses an existing Customer's shipping address for delivery.
+      // Keep the server-approved address rather than asking for a second address.
+      if(order.address&&config.taxMode==='automatic'){
+        const customerParams=new URLSearchParams({email:order.email,name:order.name,phone:order.phone,'shipping[name]':order.name,'shipping[phone]':order.phone});
+        for(const [k,v]of Object.entries(order.address))if(v)customerParams.set(`shipping[address][${k}]`,v);
+        const customer=await stripe('POST','/customers',customerParams,`${id}-customer`);
+        p.delete('customer_email');p.set('customer',customer.id);p.set('customer_update[address]','auto');
+      }
       items.forEach((i,n)=>{p.set(`line_items[${n}][price]`,prices[i.key]);p.set(`line_items[${n}][quantity]`,String(i.quantity));});
       const session=await stripe('POST','/checkout/sessions',p,id);
       if(session.livemode!==live||!session.url?.startsWith('https://checkout.stripe.com/'))throw Error('Unexpected payment session');

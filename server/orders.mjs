@@ -28,7 +28,7 @@ export function validate(input, config, now=Date.now()) {
     const a=input.address||{};
     address=Object.fromEntries(['line1','line2','city','state','postal_code'].map(k=>[k,clean(a[k],k==='line1'||k==='line2'?150:80)]));
     address.state=address.state.toUpperCase();
-    if(!address.line1||!address.city||!address.state||!/^\d{5}$/.test(address.postal_code)||!config.deliveryZips.includes(address.postal_code)) throw Error('Enter an address in the confirmed delivery ZIP codes.');
+    if(!address.line1||!address.city||!/^[A-Z]{2}$/.test(address.state)||!/^\d{5}$/.test(address.postal_code)||!config.deliveryZips.includes(address.postal_code)) throw Error('Enter an address in the confirmed delivery ZIP codes.');
     address.country='US';
   }
   return {quantities,fulfillment:input.fulfillment,date:input.date,name,email,phone,address,policyVersion:config.policyVersion};
