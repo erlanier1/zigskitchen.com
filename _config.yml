@@ -1,0 +1,6 @@
+exclude:
+  - server
+  - package.json
+  - package-lock.json
+  - CHRISTMAS-ORDERS.md
+  - .env.example
