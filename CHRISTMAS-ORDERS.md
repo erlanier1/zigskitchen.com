@@ -1,6 +1,12 @@
 # Christmas orders: implementation and launch
 
-The existing homepage and catering form are unchanged. GitHub Pages serves the new `/christmas-orders/` page. A separate Node 24 service handles payments, verified webhooks, persistent orders and email confirmations. No GizOps code was found in the current repository; the existing Formspree catering integration remains untouched.
+The existing repository homepage and catering form are unchanged. A separate Node 24 service handles payments, verified webhooks, persistent orders and email confirmations.
+
+## Hosting discrepancy found during publication
+
+The business domain `https://zigskitchen.com` is served by an Apache host, not this repository's GitHub Pages deployment. The live homepage has the GizOps catering form at `https://www.gizops.com/api/contact-leads?accountSlug=zigs-kitchen`; the repository homepage instead has an older Formspree form. Both were left untouched. Do not repoint DNS to GitHub Pages or overwrite the live homepage: doing so could replace the current design and GizOps integration.
+
+GitHub's preview is `https://erlanier1.github.io/zigskitchen.com/christmas-orders/`. Assets use relative paths so this preview works independently. Homepage and catering links go to the actual business website. The production `/christmas-orders/` route currently returns HTTP 404. Upload only the `christmas-orders/` directory to the Apache document root through the authorized hosting deployment, preserving all existing files. Hosting access is required. The flyer uses the intended business-domain route and must remain a pre-launch draft until that route works.
 
 ## Current state
 
